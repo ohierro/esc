@@ -20,7 +20,7 @@ export function ResultsPanel({ results, isFocused, maxRows }: ResultsPanelProps)
   const { hits, total, page, selectedIndex, status, error, pageSize } = results;
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={isFocused ? 'cyan' : 'gray'}>
+    <Box flexDirection="column" borderStyle="round" borderColor={isFocused ? 'cyan' : 'gray'} width="100%" height="100%">
       <Text bold>Resultados</Text>
       {status === 'loading' && <Text>Cargando resultados...</Text>}
       {status === 'error' && (

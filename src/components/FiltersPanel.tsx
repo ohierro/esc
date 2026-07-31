@@ -35,7 +35,7 @@ export function FiltersPanel({ filters, isFocused }: FiltersPanelProps) {
   ];
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={isFocused ? 'cyan' : 'gray'}>
+    <Box flexDirection="column" borderStyle="round" borderColor={isFocused ? 'cyan' : 'gray'} width="100%" height="100%">
       <Text bold>Filtros</Text>
       {rows.map(({ row, text }) => (
         <Text key={row}>

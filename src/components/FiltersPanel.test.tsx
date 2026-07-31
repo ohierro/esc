@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'ink-testing-library';
+import { Box } from 'ink';
 import { FiltersPanel } from './FiltersPanel';
 import { createInitialState } from '../state/appState';
 import type { FiltersState } from '../state/appState';
@@ -126,5 +127,41 @@ describe('FiltersPanel', () => {
     );
 
     expect(lastFrame()).toContain('formato de fecha invalido (usa ISO-8601 o now-Nm/Nh/Nd)');
+  });
+
+  /**
+   * Regresion del bug de produccion: el Box con borde no llevaba width, asi que se encogia al
+   * contenido y el recuadro cambiaba de ancho segun llegaban los datos. Se renderiza el panel en
+   * dos estados de contenido muy distintos (filtros vacios, con textos cortos, vs. filtros con
+   * queryText y termFilters muy largos) dentro de un contenedor de ancho fijo conocido (30) y se
+   * comprueba que la linea de borde superior mide siempre esos 30 caracteres en ambos casos. Este
+   * test falla si se quita el width="100%" del Box con borde.
+   */
+  it('el ancho de la linea de borde es estable (30 columnas) con filtros vacios y con filtros largos', () => {
+    const CONTAINER_WIDTH = 30;
+
+    const { lastFrame: emptyFrame } = render(
+      <Box width={CONTAINER_WIDTH}>
+        <FiltersPanel filters={makeFilters({ queryText: '' })} isFocused={false} />
+      </Box>,
+    );
+    const { lastFrame: longFrame } = render(
+      <Box width={CONTAINER_WIDTH}>
+        <FiltersPanel
+          filters={makeFilters({
+            queryText: 'un texto de busqueda considerablemente largo',
+            termFilters: [{ field: 'campo-con-nombre-largo', value: 'valor-tambien-bastante-largo' }],
+          })}
+          isFocused={false}
+        />
+      </Box>,
+    );
+
+    const emptyBorderLine = (emptyFrame() ?? '').split('\n')[0] ?? '';
+    const longBorderLine = (longFrame() ?? '').split('\n')[0] ?? '';
+
+    expect(emptyBorderLine.length).toBe(CONTAINER_WIDTH);
+    expect(longBorderLine.length).toBe(CONTAINER_WIDTH);
+    expect(emptyBorderLine.length).toBe(longBorderLine.length);
   });
 });

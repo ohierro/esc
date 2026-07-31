@@ -3,6 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { AppConfig } from './AppConfig';
 import { buildEsAuthOptions, buildEsClientOptions } from './buildEsClientOptions';
 
+// Cabeceras que fuerza buildEsClientOptions para el bug de compatible-with=9 vs 8 (ver comentario
+// junto a ES_SERVER_COMPATIBLE_VERSION_HEADERS en buildEsClientOptions.ts).
+const EXPECTED_COMPAT_HEADERS = {
+  accept: 'application/vnd.elasticsearch+json; compatible-with=8',
+  'content-type': 'application/vnd.elasticsearch+json; compatible-with=8',
+};
+
 function makeConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
     esUrl: 'http://localhost:9200',
@@ -44,7 +51,12 @@ describe('buildEsClientOptions', () => {
 
     const options = buildEsClientOptions(config);
 
-    expect(options).toEqual({ node: 'http://es:9200', requestTimeout: 3000, auth: { apiKey: 'k' } });
+    expect(options).toEqual({
+      node: 'http://es:9200',
+      requestTimeout: 3000,
+      headers: EXPECTED_COMPAT_HEADERS,
+      auth: { apiKey: 'k' },
+    });
   });
 
   it("con esUsername:'u' y esPassword:'p' (sin esApiKey) devuelve auth anidado con username/password", () => {
@@ -55,6 +67,7 @@ describe('buildEsClientOptions', () => {
     expect(options).toEqual({
       node: 'http://localhost:9200',
       requestTimeout: 5000,
+      headers: EXPECTED_COMPAT_HEADERS,
       auth: { username: 'u', password: 'p' },
     });
   });
@@ -62,7 +75,11 @@ describe('buildEsClientOptions', () => {
   it('sin credenciales configuradas omite la clave auth por completo (no auth: {})', () => {
     const options = buildEsClientOptions(makeConfig());
 
-    expect(options).toEqual({ node: 'http://localhost:9200', requestTimeout: 5000 });
+    expect(options).toEqual({
+      node: 'http://localhost:9200',
+      requestTimeout: 5000,
+      headers: EXPECTED_COMPAT_HEADERS,
+    });
     expect(options).not.toHaveProperty('auth');
   });
 
@@ -95,6 +112,36 @@ describe('buildEsClientOptions', () => {
       const client = new Client(buildEsClientOptions(makeConfig()));
 
       expect(client.connectionPool.connections[0]?.headers?.authorization).toBeUndefined();
+    });
+  });
+
+  /**
+   * Regresion del bug de produccion (2026-07-31): el cliente `@elastic/elasticsearch@9.4.3`
+   * anuncia por defecto `compatible-with=9`, pero el servidor del usuario es un cluster
+   * Elasticsearch 8.x que rechaza esa version con `media_type_header_exception`. Como con el bug
+   * de autenticacion de esta misma iteracion, un test que solo comprobara la forma del objeto
+   * devuelto por `buildEsClientOptions` no habria detectado si esas cabeceras llegan de verdad al
+   * Client: aqui se instancia un Client real (sin red) y se inspeccionan las cabeceras `accept`/
+   * `content-type` que efectivamente enviaria, igual que se hace arriba con `authorization`.
+   */
+  describe('cabeceras accept/content-type del Client real construido con estas opciones', () => {
+    it('el Client anuncia compatible-with=8 en accept y en content-type', () => {
+      const client = new Client(buildEsClientOptions(makeConfig()));
+
+      const headers = client.connectionPool.connections[0]?.headers;
+      expect(headers?.accept).toBe('application/vnd.elasticsearch+json; compatible-with=8');
+      expect(headers?.['content-type']).toBe('application/vnd.elasticsearch+json; compatible-with=8');
+    });
+
+    it('con esApiKey configurada, las cabeceras compatible-with=8 conviven con authorization (no la sustituyen)', () => {
+      const config = makeConfig({ esApiKey: 'SECRETO' });
+
+      const client = new Client(buildEsClientOptions(config));
+
+      const headers = client.connectionPool.connections[0]?.headers;
+      expect(headers?.authorization).toBe('ApiKey SECRETO');
+      expect(headers?.accept).toBe('application/vnd.elasticsearch+json; compatible-with=8');
+      expect(headers?.['content-type']).toBe('application/vnd.elasticsearch+json; compatible-with=8');
     });
   });
 });

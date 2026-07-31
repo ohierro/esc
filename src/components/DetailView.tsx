@@ -15,7 +15,7 @@ export function DetailView({ hit, maxLines }: DetailViewProps) {
   const body = truncateLines(JSON.stringify(hit.source, null, 2), maxLines);
 
   return (
-    <Box flexDirection="column" borderStyle="round">
+    <Box flexDirection="column" borderStyle="round" width="100%" height="100%">
       <Text bold>
         Detalle de {hit.id} (índice: {hit.index})
       </Text>

@@ -26,7 +26,7 @@ node dist/index.js
 
 | Script | Descripción |
 |---|---|
-| `npm run dev` | Ejecuta `src/index.tsx` con `tsx watch` (recarga en caliente, sin build previo). |
+| `npm run dev` | Ejecuta `src/index.tsx` con `tsx`, sin build previo y **sin `watch`** (ver nota abajo). |
 | `npm run build` | Compila el proyecto con `tsup` y genera `dist/index.js` (ejecutable, con shebang). |
 | `npm start` | Ejecuta `node dist/index.js` (requiere haber hecho `npm run build` antes). |
 | `npm test` | Ejecuta la suite de tests con Vitest (`vitest run`). |
@@ -85,6 +85,10 @@ paneles con `Tab`/`Shift+Tab`, salvo dentro del panel de detalle (donde solo `Es
 
 La tecla "q" no sale de la aplicación (colisionaría con escribir "q" en el filtro de texto): solo
 Ctrl+C sale, en cualquier momento.
+
+> **Nota:** `dev` no usa `tsx watch` a propósito: `tsx watch` registra un listener en `process.stdin`
+> que reinicia todo el proceso al recibir cualquier byte (incluidas las flechas), lo que rompe una
+> TUI interactiva que necesita leer stdin sin reiniciarse en cada tecla.
 
 ## Desarrollo
 

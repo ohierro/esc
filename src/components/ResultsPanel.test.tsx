@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'ink-testing-library';
+import { Box } from 'ink';
 import { ResultsPanel } from './ResultsPanel';
 import { createInitialState } from '../state/appState';
 import type { ResultsState } from '../state/appState';
@@ -98,5 +99,40 @@ describe('ResultsPanel', () => {
     expect(frame).toContain('row2');
     expect(frame).not.toContain('row3');
     expect(frame).not.toContain('row4');
+  });
+
+  /**
+   * Regresion del bug de produccion: el Box con borde no llevaba width, asi que se encogia al
+   * contenido y el recuadro cambiaba de ancho segun llegaban los datos. Se renderiza el panel en
+   * dos estados de contenido muy distintos (loading, con texto corto, vs. success con un hit cuyo
+   * resumen es largo) dentro de un contenedor de ancho fijo conocido (30) y se comprueba que la
+   * linea de borde superior mide siempre esos 30 caracteres en ambos casos. Este test falla si se
+   * quita el width="100%" del Box con borde.
+   */
+  it('el ancho de la linea de borde es estable (30 columnas) en loading y en success con resumenes largos', () => {
+    const CONTAINER_WIDTH = 30;
+
+    const { lastFrame: loadingFrame } = render(
+      <Box width={CONTAINER_WIDTH}>
+        <ResultsPanel results={makeResults({ status: 'loading' })} isFocused={false} maxRows={10} />
+      </Box>,
+    );
+    const longHits = [makeHit('id-largo', { message: 'un mensaje de log considerablemente largo y detallado' })];
+    const { lastFrame: successFrame } = render(
+      <Box width={CONTAINER_WIDTH}>
+        <ResultsPanel
+          results={makeResults({ status: 'success', total: 1, hits: longHits })}
+          isFocused={false}
+          maxRows={10}
+        />
+      </Box>,
+    );
+
+    const loadingBorderLine = (loadingFrame() ?? '').split('\n')[0] ?? '';
+    const successBorderLine = (successFrame() ?? '').split('\n')[0] ?? '';
+
+    expect(loadingBorderLine.length).toBe(CONTAINER_WIDTH);
+    expect(successBorderLine.length).toBe(CONTAINER_WIDTH);
+    expect(loadingBorderLine.length).toBe(successBorderLine.length);
   });
 });

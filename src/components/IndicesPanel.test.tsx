@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'ink-testing-library';
+import { Box } from 'ink';
 import { IndicesPanel } from './IndicesPanel';
 import type { IndexInfo } from '../es/types';
 
@@ -63,5 +64,38 @@ describe('IndicesPanel', () => {
     expect(frame).toContain('> alpha');
     expect(frame).not.toContain('> beta');
     expect(frame).not.toContain('> gamma');
+  });
+
+  /**
+   * Regresion del bug de produccion: el Box con borde no llevaba width, asi que se encogia al
+   * contenido y el recuadro cambiaba de ancho segun llegaban los datos. Se renderiza el panel en
+   * dos estados de contenido muy distintos (loading, con texto corto, vs. success con nombres de
+   * indice largos) dentro de un contenedor de ancho fijo conocido (30) y se comprueba que la linea
+   * de borde superior mide siempre esos 30 caracteres en ambos casos. Este test falla si se quita
+   * el width="100%" del Box con borde.
+   */
+  it('el ancho de la linea de borde es estable (30 columnas) en loading y en success con nombres largos', () => {
+    const CONTAINER_WIDTH = 30;
+
+    const { lastFrame: loadingFrame } = render(
+      <Box width={CONTAINER_WIDTH}>
+        <IndicesPanel items={[]} selectedIndex={0} status="loading" error={null} isFocused={false} />
+      </Box>,
+    );
+    const longItems: IndexInfo[] = [
+      { name: 'indice-con-un-nombre-muy-largo-de-verdad', docsCount: 123456, health: 'green' },
+    ];
+    const { lastFrame: successFrame } = render(
+      <Box width={CONTAINER_WIDTH}>
+        <IndicesPanel items={longItems} selectedIndex={0} status="success" error={null} isFocused={false} />
+      </Box>,
+    );
+
+    const loadingBorderLine = (loadingFrame() ?? '').split('\n')[0] ?? '';
+    const successBorderLine = (successFrame() ?? '').split('\n')[0] ?? '';
+
+    expect(loadingBorderLine.length).toBe(CONTAINER_WIDTH);
+    expect(successBorderLine.length).toBe(CONTAINER_WIDTH);
+    expect(loadingBorderLine.length).toBe(successBorderLine.length);
   });
 });

@@ -123,3 +123,42 @@ comprobaban la forma del objeto devuelto, nunca que la autenticación llegara de
 Bug confirmado empíricamente por el usuario antes de esta iteración, con la solución ya decidida:
 anidar las credenciales bajo `auth` y omitir esa clave por completo cuando no hay credenciales (no
 `auth: {}`).
+
+## 2026-07-31 - Iteracion 2: correccion de 3 bugs detectados en uso real
+
+Reportados por el usuario al ejecutar la aplicacion:
+
+1. `npm run dev` reinicia el proceso con cualquier tecla (p.ej. flecha abajo). Causa: `tsx watch`
+   registra `process.stdin.on("data", () => rerun())` (`node_modules/tsx/dist/cli.mjs`), asi que se
+   apropia de stdin y es incompatible con una TUI interactiva. Con `dist` no ocurre.
+2. Los paneles no tienen ancho fijo: arrancan estrechos y se ensanchan segun llega el contenido.
+   Causa: el `Box` con borde interno de cada panel no recibe `width`, solo lo tiene el contenedor.
+3. Al seleccionar un indice, el cluster responde `media_type_header_exception`: el cliente
+   `@elastic/elasticsearch@9.4.3` envia `compatible-with=9` y el servidor solo acepta 7 u 8.
+
+Decisiones tomadas con el usuario:
+- Bug 3: mantener el cliente 9 y forzar las cabeceras a `compatible-with=8`. El usuario preve
+  actualizar el servidor mas adelante, asi que el valor debe quedar aislado y facil de cambiar.
+- Bug 1: `dev` pasa a ser `tsx src/index.tsx`, sin watch.
+
+Cierre de la iteracion: los tres arreglos implementados y verificados.
+1. `package.json` `scripts.dev` pasa a `tsx src/index.tsx` (sin watch); README documenta el porque.
+   Cubierto por `src/devScript.test.ts` (lee `package.json` real y falla si reaparece `watch`).
+2. `IndicesPanel`, `FiltersPanel`, `ResultsPanel` y `DetailView` anaden `width="100%" height="100%"`
+   al `Box` con borde, para que el ancho/alto sean estables desde el primer frame en vez de
+   depender del contenido. Cada componente lleva un test que renderiza dos estados de contenido muy
+   distintos dentro de un contenedor de ancho fijo (30 columnas) y comprueba que la linea de borde
+   mide siempre esas 30 columnas en ambos estados.
+3. `buildEsClientOptions` anade una constante `ES_SERVER_COMPATIBLE_VERSION_HEADERS` (unico sitio,
+   comentada con el motivo y cuando retirarla) que fuerza `headers: { accept, content-type }` a
+   `application/vnd.elasticsearch+json; compatible-with=8`, conviviendo con `auth`. Cubierto
+   instanciando un `Client` real de `@elastic/elasticsearch` con las opciones devueltas e
+   inspeccionando `connectionPool.connections[0].headers`, tanto para accept/content-type como para
+   confirmar que `authorization` sigue presente cuando hay credenciales.
+
+Los tres arreglos se verificaron revirtiendo temporalmente el cambio de produccion (dejando el test
+intacto) y confirmando que el test correspondiente falla; luego se restauro el arreglo. `npm run
+typecheck`, `npm run lint` y `npm run build` en verde; `npm run test` paso de 184 a 192 tests en
+verde (184 previos + 8 nuevos: 4 de ancho estable de paneles, 1 de `dev` sin watch, 3 de cabeceras
+compatible-with=8, mas el ajuste de las 3 aserciones de forma existentes en
+`buildEsClientOptions.test.ts` para incluir el nuevo campo `headers`).
