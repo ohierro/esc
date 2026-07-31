@@ -1,0 +1,5 @@
+{
+  "esUrl": "http://localhost:9200",
+  "pageSize": 20,
+  "defaultDateField": "@timestamp"
+}
